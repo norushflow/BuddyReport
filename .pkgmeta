@@ -3,10 +3,9 @@ manual-changelog:
   filename: CHANGELOG.md
   markup-type: markdown
 ignore:
-  - AGENTS.md
+  - CLAUDE.md
   - CHANGELOG.md
   - CURSEFORGE.md
-  - DEVELOPMENT.md
   - README.md
   - branding
   - tests

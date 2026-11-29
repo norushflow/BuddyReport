@@ -17,7 +17,7 @@ grep -Eq '^## Version: [0-9]+\.[0-9]+\.[0-9]+$' "$toc"
 [[ $(grep -c '^## Version:' "$toc") == 1 && $(grep -c '^## Interface:' "$toc") == 1 ]] ||
     { echo 'Duplicate version or interface metadata in TOC.' >&2; exit 1; }
 awk -v addon='BuddyReport' -v notes='CHANGELOG.md' \
-    -v required='AGENTS.md CHANGELOG.md CURSEFORGE.md DEVELOPMENT.md README.md branding tests tools TEMP dist Media/Expressway.ttf Media/MORPHEUS.TTF' '
+    -v required='CLAUDE.md CHANGELOG.md CURSEFORGE.md README.md branding tests tools TEMP dist Media/Expressway.ttf Media/MORPHEUS.TTF' '
     BEGIN { split(required, paths); for (i in paths) allowed[paths[i]]=1 }
     /^package-as:/ { if (NF != 2 || $2 != addon) exit 1; names++; next }
     /^manual-changelog:[[:space:]]*$/ { manual++; next }

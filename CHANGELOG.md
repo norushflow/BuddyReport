@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.5
+
+- Use the Aurora / Aurora Dark look and the Barlow font when NoRushFlow is loaded.
+- Added the Retail interface 12.1.7 (120107) alongside 12.1.5.
+
 ## 1.0.4
 
 - Capture handled Lua errors explicitly reported by cooperating addons, including AzerothBuddyUI layout import failures.

@@ -1,9 +1,9 @@
-## Interface: 120105, 16001
+## Interface: 120105, 120107, 16001
 ## Title: BuddyReport
 ## Notes: Copyable Lua error reports for World of Warcraft.
 ## Notes-deDE: Kopierbare Lua-Fehlerberichte für World of Warcraft.
 ## Author: norushflow
-## Version: 1.0.4
+## Version: 1.0.5
 ## X-Curse-Project-ID: 1804151
 ## X-Wago-ID: ZKbq0461
 ## IconTexture: Interface\AddOns\BuddyReport\Media\Icon.tga

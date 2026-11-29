@@ -6,7 +6,7 @@ cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.."
 command -v luajit >/dev/null || { echo 'LuaJIT is required.' >&2; exit 1; }
 
 toc=BuddyReport.toc
-grep -Fxq '## Interface: 120105, 16001' "$toc"
+grep -Fxq '## Interface: 120105, 120107, 16001' "$toc"
 grep -Fxq '## SavedVariables: BuddyReportDB' "$toc"
 grep -Fxq '## X-Curse-Project-ID: 1804151' "$toc"
 grep -Fxq '## X-Wago-ID: ZKbq0461' "$toc"

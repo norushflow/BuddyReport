@@ -1,97 +1,90 @@
-name: BuddyReport release
+name: Release
 
-on: workflow_dispatch
+# A tag push publishes to CurseForge, Wago and GitHub. The tag name sets the channel:
+#   v1.2.0          release (Wago: stable)
+#   v1.2.0-beta.1   beta    (GitHub: pre-release)
+# "Run workflow" builds and checks the ZIP without uploading anything.
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
 
 permissions:
   contents: write
 
 concurrency:
-  group: buddyreport-release
+  group: addon-release
   cancel-in-progress: false
 
 jobs:
   release:
-    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 0
           persist-credentials: false
 
-      - name: Install packaging dependencies
-        run: |
-          sudo apt-get update -qq --error-on=any
-          sudo apt-get install -y -qq luajit zip unzip
+      - name: Install Lua
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq luajit zip unzip
 
-      - name: Test and package
-        run: ./tools/release.sh
+      - name: Test
+        run: ./tools/check.sh
 
-      - name: Verify the uploaded ZIP and publish
+      - name: Check tag, version, notes and secrets
+        if: github.event_name == 'push'
         env:
           GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
+          HAS_CF_KEY: ${{ secrets.CF_API_KEY != '' }}
+          HAS_WAGO_TOKEN: ${{ secrets.WAGO_API_TOKEN != '' }}
         run: |
           set -euo pipefail
-          fail() { echo "::error::$*"; exit 1; }
-          version=$(awk '/^## Version:/ {print $3; exit}' BuddyReport.toc)
-          tag=v$version
-          zip=BuddyReport-$version.zip
-          repo=repos/$GH_REPO
-          ref=$(gh api "$repo/git/matching-refs/tags/$tag" \
-            --jq ".[] | select(.ref == \"refs/tags/$tag\") | .ref")
-          release=$(gh api --paginate "$repo/releases?per_page=100" \
-            --jq ".[] | select(.tag_name == \"$tag\") | [.id, .draft, .target_commitish] | @tsv")
-          [[ $release != *$'\n'* ]] || fail "Multiple releases for $tag."
-          IFS=$'\t' read -r release_id draft target <<< "$release"
+          fail() { printf '::error::%s\n' "$*" >&2; exit 1; }
+          tag=$GITHUB_REF_NAME
+          [[ $tag =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-beta\.[0-9]+)?$ ]] || fail "Use vX.Y.Z or vX.Y.Z-beta.N."
+          version=$(awk '/^## Version:/ {print $3; exit}' BuddyReport.toc | tr -d '\r')
+          [[ v$version == "$tag" ]] || fail "TOC version $version does not match tag $tag."
+          [[ $(grep -m1 '^## ' CHANGELOG.md | tr -d '\r') == "## $version" ]] ||
+            fail "The first section of CHANGELOG.md must be '## $version'."
+          git merge-base --is-ancestor HEAD origin/main || fail "The tagged commit is not on main."
+          [[ $HAS_CF_KEY == true ]] || fail "Secret CF_API_KEY is missing."
+          [[ $HAS_WAGO_TOKEN == true ]] || fail "Secret WAGO_API_TOKEN is missing."
+          # A second upload would create duplicate files on CurseForge.
+          code=$(curl -sS -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $GH_TOKEN" \
+            "https://api.github.com/repos/$GITHUB_REPOSITORY/releases/tags/$tag")
+          [[ $code == 404 ]] || fail "Release $tag exists or cannot be checked (HTTP $code). Check CurseForge and Wago before any retry."
+          [[ $GITHUB_RUN_ATTEMPT == 1 ]] ||
+            fail "Do not re-run a release. Check CurseForge, Wago and GitHub for partial uploads first."
 
-          work=$(mktemp -d)
-          trap 'rm -rf -- "$work"' EXIT
+      - name: Build without upload
+        uses: BigWigsMods/packager@01e8631a69c69d7654c788d152630d5fed9e3812 # v2.7.0
+        with:
+          args: -d -u -r ${{ runner.temp }}/check
+          pandoc: 'false'
 
-          if [[ $draft == false ]]; then
-            [[ -n $ref && $(gh api "$repo/commits/$tag" --jq .sha) == "$GITHUB_SHA" ]] ||
-              fail "$tag is already published for another commit."
-          else
-            [[ -z $ref && $(gh api "$repo/commits/main" --jq .sha) == "$GITHUB_SHA" ]] ||
-              fail "Tag exists or main changed since the workflow started."
-            notes="$work/notes"
-            awk -v version="$version" '
-              $0 == "## " version { active=1; next }
-              active && /^## / { exit }
-              active { print }
-            ' CHANGELOG.md > "$notes"
-            grep -q '^- ' "$notes" || fail "Release notes for $tag are missing."
-            if [[ $draft == true ]]; then
-              [[ $target == "$GITHUB_SHA" || $target == main ]] || fail "Draft targets another commit."
-              gh release edit "$tag" --draft --target "$GITHUB_SHA" --notes-file "$notes"
-            else
-              gh release create "$tag" --draft --target "$GITHUB_SHA" \
-                --title "BuddyReport $version" --notes-file "$notes"
-              release_id=$(gh release view "$tag" --json databaseId --jq .databaseId)
-            fi
-            asset=$(gh api --paginate "$repo/releases/$release_id/assets?per_page=100" \
-              --jq ".[] | select(.name == \"$zip\") | [.id, .state] | @tsv")
-            [[ $asset != *$'\n'* ]] || fail "Multiple assets named $zip."
-            IFS=$'\t' read -r asset_id asset_state <<< "$asset"
-            case $asset_state in
-              starter) gh api --method DELETE "$repo/releases/assets/$asset_id"; gh release upload "$tag" "dist/$zip" ;;
-              '') gh release upload "$tag" "dist/$zip" ;;
-              uploaded) ;;
-              *) fail "Incomplete draft asset $zip." ;;
-            esac
-          fi
+      - name: Verify ZIP contents against tools/release.sh
+        run: |
+          set -euo pipefail
+          ./tools/release.sh --output-dir "$RUNNER_TEMP/own"
+          unzip -q "$RUNNER_TEMP"/own/*.zip -d "$RUNNER_TEMP/cmp-own"
+          unzip -q "$RUNNER_TEMP"/check/*.zip -d "$RUNNER_TEMP/cmp-packager"
+          diff -r "$RUNNER_TEMP/cmp-own" "$RUNNER_TEMP/cmp-packager"
 
-          verified="$work/verified"
-          mkdir -- "$verified"
-          gh release download "$tag" --pattern "$zip" --dir "$verified"
-          cmp -s "dist/$zip" "$verified/$zip" || fail "GitHub ZIP differs from the checked ZIP."
-          if [[ $draft != false ]]; then
-            ref=$(gh api "$repo/git/matching-refs/tags/$tag" \
-              --jq ".[] | select(.ref == \"refs/tags/$tag\") | .ref")
-            [[ -z $ref ]] || fail "Tag was created concurrently."
-            gh release edit "$tag" --draft=false
-          fi
-          [[ $(gh release view "$tag" --json isDraft --jq .isDraft) == false &&
-             $(gh api "$repo/commits/$tag" --jq .sha) == "$GITHUB_SHA" ]] ||
-            fail "Published release or tag could not be verified."
-          gh release view "$tag" --json url --jq .url >> "$GITHUB_STEP_SUMMARY"
+      - name: Keep the checked ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: BuddyReport-release-check
+          path: ${{ runner.temp }}/check/*.zip
+          if-no-files-found: error
+
+      - name: Publish to CurseForge, Wago and GitHub
+        if: github.event_name == 'push'
+        uses: BigWigsMods/packager@01e8631a69c69d7654c788d152630d5fed9e3812 # v2.7.0
+        env:
+          CF_API_TOKEN: ${{ secrets.CF_API_KEY }}
+          WAGO_API_TOKEN: ${{ secrets.WAGO_API_TOKEN }}
+          GH_API_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          args: -u -r ${{ runner.temp }}/publish
+          pandoc: 'false'

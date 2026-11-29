@@ -13,7 +13,7 @@ grep -Fxq '## X-Wago-ID: ZKbq0461' "$toc"
 [[ $(grep -Ec '^## (X-Curse-Project-ID|X-Wago-ID):' "$toc") == 2 ]] ||
     { echo 'Duplicate project metadata in TOC.' >&2; exit 1; }
 grep -Fxq '## IconTexture: Interface\AddOns\BuddyReport\Media\Icon.tga' "$toc"
-grep -Eq '^## Version: [0-9]+\.[0-9]+\.[0-9]+$' "$toc"
+grep -Eq '^## Version: [0-9]+\.[0-9]+\.[0-9]+(-beta\.[0-9]+)?$' "$toc"
 [[ $(grep -c '^## Version:' "$toc") == 1 && $(grep -c '^## Interface:' "$toc") == 1 ]] ||
     { echo 'Duplicate version or interface metadata in TOC.' >&2; exit 1; }
 awk -v addon='BuddyReport' -v notes='CHANGELOG.md' \

@@ -22,4 +22,4 @@ Je Client einzeln, nur BuddyReport aktiv; in Forever vor `/br` einloggen. Lua-Te
 
 ## Release
 
-CurseForge 1804151, Wago ZKbq0461. TOC-Version und `CHANGELOG.md` (Englisch), Push auf `main`, `gh workflow run release.yml --ref main --repo norushflow/BuddyReport`. CurseForge: Webhook-Datei prüfen, nur wenn sie fehlt und nichts läuft dasselbe ZIP für beide Clients hochladen (`CURSEFORGE.md`). Wago: `wago-release.yml` mit `tag`, `dry_run=false`, `confirm_new=<tag>`; bei unklarem Upload erst die Plattform prüfen.
+CurseForge 1804151, Wago ZKbq0461. Release (nur nach Freigabe): TOC-Version und `CHANGELOG.md` (Englisch, erster Abschnitt `## VERSION`) auf `main`, dann Tag `vVERSION` pushen. `-beta.N` in Version und Tag veröffentlicht im Beta-Kanal. Der Workflow „Release“ lädt mit dem BigWigs-Packager zu CurseForge, Wago und GitHub; „Run workflow“ baut und prüft nur. Läufe nie wiederholen, ohne die drei Plattformen zu prüfen. Der alte CurseForge-Webhook muss aus bleiben.

@@ -32,6 +32,6 @@ BuddyReport captures Lua errors reaching the installed client handler after Budd
 
 Data stays in local WoW SavedVariables. BuddyReport omits stack locals and redacts recognizable account paths, player GUIDs, BattleTags, email addresses and protected name placeholders. Error text from other addons can still contain personal information. The addon list checks the current character's enablement using the same client API as Blizzard's addon list. The character identifier is used only for that query.
 
-The UI uses WoW's default font. If you have Expressway licensed for this use, you can place a local copy at `BuddyReport/Media/Expressway.ttf`; the UI will use it where the font covers the client locale. See [Typodermic's font licensing guide](https://typodermicfonts.com/license/).
+The UI uses WoW's default font and a bronze look. With NoRushFlow installed, the report window switches to NoRushFlow's Aurora design (or Aurora Dark, as chosen in the NoRushFlow setup) and uses the Barlow Semi Condensed font shipped with NoRushFlow (SIL Open Font License).
 
 [Changelog](CHANGELOG.md) · [MIT license](LICENSE)

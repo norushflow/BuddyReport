@@ -6,16 +6,43 @@ local minimapIcon, minimapBorder, minimapHasErrors
 local report = ""
 local fontPath
 local white = "Interface\\Buttons\\WHITE8X8"
-local expressway = "Interface\\AddOns\\" .. addonName .. "\\Media\\Expressway.ttf"
-local gold = {1, .82, .44, 1}
-local textColor = {.96, .91, .81, 1}
-local muted = {.76, .70, .61, 1}
+-- With NoRushFlow loaded the window uses its Aurora design (or Aurora Dark, as chosen in the NoRushFlow
+-- setup) and the Barlow font it ships. Without it the bronze look and the client font stay.
+local barlow = "Interface\\AddOns\\NoRushFlow\\Shared\\Media\\BarlowSemiCondensed-SemiBold.ttf"
+local palettes = {
+    bronze = {window = {.048, .035, .024, .98}, inset = {.026, .021, .016, 1}, header = {.20, .12, .055, .74},
+        border = {.56, .40, .22, .83}, gold = {1, .82, .44, 1}, text = {.96, .91, .81, 1},
+        muted = {.76, .70, .61, 1}, button = {.23, .16, .09, 1}, pushed = {.32, .22, .12, 1},
+        highlight = {1, .74, .35, .16}},
+    aurora = {window = {.030, .075, .080, .98}, inset = {.035, .090, .095, 1}, header = {.115, .270, .255, .9},
+        border = {.25, .46, .40, .9}, gold = {.973, .851, .584, 1}, text = {.95, .96, .92, 1},
+        muted = {.68, .79, .76, 1}, button = {.075, .185, .180, 1}, pushed = {.115, .270, .255, 1},
+        highlight = {.58, .93, .80, .16}},
+}
+palettes.dark = setmetatable({window = {.012, .020, .024, .98}, inset = {.016, .026, .030, 1},
+    header = {.060, .090, .095, .9}, border = {.20, .34, .31, .9}, button = {.060, .090, .095, 1},
+    pushed = {.095, .140, .145, 1}}, {__index = palettes.aurora})
+local theme = palettes.bronze
+local gold, textColor, muted = theme.gold, theme.text, theme.muted
+local expressway
+
+local function applyTheme()
+    local isLoaded = C_AddOns and C_AddOns.IsAddOnLoaded or IsAddOnLoaded
+    if not (isLoaded and isLoaded("NoRushFlow")) then return end
+    local db = type(NoRushFlowDB) == "table" and NoRushFlowDB or {}
+    local ui = type(db.Retail) == "table" and type(db.Retail.ui) == "table" and db.Retail.ui or {}
+    local retail = WOW_PROJECT_ID == nil or WOW_PROJECT_ID == WOW_PROJECT_MAINLINE
+    theme = (retail and ui.auroraVariant == "dark") and palettes.dark or palettes.aurora
+    gold, textColor, muted = theme.gold, theme.text, theme.muted
+    expressway = barlow
+    fontPath = nil
+end
 local isSecret = issecretvalue or function() return false end
 
 local function setFont(widget, size, color)
     if not fontPath then
         local locale = GetLocale()
-        if locale ~= "koKR" and locale ~= "zhCN" and locale ~= "zhTW" then
+        if expressway and locale ~= "koKR" and locale ~= "zhCN" and locale ~= "zhTW" and locale ~= "ruRU" then
             local ok, loaded = pcall(widget.SetFont, widget, expressway, size, "")
             if ok and loaded then fontPath = expressway end
         end
@@ -29,7 +56,7 @@ local function panel(parent, color)
     local frame = CreateFrame("Frame", nil, parent, "BackdropTemplate")
     frame:SetBackdrop({bgFile = white, edgeFile = white, edgeSize = 1})
     frame:SetBackdropColor(unpack(color))
-    frame:SetBackdropBorderColor(.56, .40, .22, .83)
+    frame:SetBackdropBorderColor(unpack(theme.border))
     return frame
 end
 
@@ -44,9 +71,9 @@ local function button(parent, value, action)
     local widget = CreateFrame("Button", nil, parent)
     widget:SetSize(150, 26)
     for _, kind in ipairs({
-        {"SetNormalTexture", "GetNormalTexture", .23, .16, .09, 1},
-        {"SetPushedTexture", "GetPushedTexture", .32, .22, .12, 1},
-        {"SetHighlightTexture", "GetHighlightTexture", 1, .74, .35, .16},
+        {"SetNormalTexture", "GetNormalTexture", unpack(theme.button)},
+        {"SetPushedTexture", "GetPushedTexture", unpack(theme.pushed)},
+        {"SetHighlightTexture", "GetHighlightTexture", unpack(theme.highlight)},
     }) do
         widget[kind[1]](widget, white)
         widget[kind[2]](widget):SetVertexColor(unpack(kind, 3))
@@ -96,6 +123,7 @@ local function refreshCaptureStatus()
 end
 
 local function createWindow()
+    applyTheme()
     local width = math.min(660, UIParent:GetWidth() - 32)
     local height = math.min(430, UIParent:GetHeight() - 32)
     window = CreateFrame("Frame", "BuddyReportWindow", UIParent)
@@ -111,17 +139,27 @@ local function createWindow()
     window:Hide()
     tinsert(UISpecialFrames, window:GetName())
 
-    local background = panel(window, {.048, .035, .024, .98})
+    local background = panel(window, theme.window)
     background:SetAllPoints(window)
     local header = background:CreateTexture(nil, "ARTWORK")
     header:SetPoint("TOPLEFT", 1, -1)
     header:SetPoint("TOPRIGHT", -1, -1)
     header:SetHeight(35)
-    header:SetColorTexture(.20, .12, .055, .74)
+    header:SetColorTexture(unpack(theme.header))
     local title = label(background, "BuddyReport", 20, gold)
     title:SetPoint("TOPLEFT", 14, -9)
     local close = CreateFrame("Button", nil, background, "UIPanelCloseButton")
     close:SetPoint("TOPRIGHT", -2, -1)
+    if theme ~= palettes.bronze then
+        -- Keep the native cross, but swap the red template tint for the Aurora glyph colour.
+        for _, getter in ipairs({"GetNormalTexture", "GetPushedTexture", "GetDisabledTexture"}) do
+            local texture = close[getter] and close[getter](close)
+            if texture and texture.SetVertexColor then
+                if texture.SetDesaturated then texture:SetDesaturated(true) end
+                texture:SetVertexColor(.74, .88, .83, 1)
+            end
+        end
+    end
     close:SetScript("OnClick", function() window:Hide() end)
 
     errorCount = label(background, "", 13, textColor)
@@ -129,7 +167,7 @@ local function createWindow()
     captureStatus = label(background, "", 12, muted)
     captureStatus:SetPoint("TOPRIGHT", -14, -47)
 
-    local inset = panel(background, {.026, .021, .016, 1})
+    local inset = panel(background, theme.inset)
     inset:SetPoint("TOPLEFT", 13, -69)
     inset:SetPoint("BOTTOMRIGHT", -13, 75)
     scroll = CreateFrame("ScrollFrame", nil, inset, "UIPanelScrollFrameTemplate")
@@ -202,6 +240,7 @@ local function isNumber(value)
 end
 
 function ns.CreateMinimapButton()
+    applyTheme()
     local map = Minimap
     if not map or map:IsForbidden() then return end
 

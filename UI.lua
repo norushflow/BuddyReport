@@ -6,8 +6,9 @@ local minimapIcon, minimapBorder, minimapHasErrors
 local report = ""
 local fontPath
 local white = "Interface\\Buttons\\WHITE8X8"
--- With NoRushFlow loaded the window uses its Aurora design (or Aurora Dark, as chosen in the NoRushFlow
--- setup) and the Barlow font it ships. Without it the bronze look and the client font stay.
+-- With NoRushFlow loaded the window follows the design of its menus: Aurora, Aurora Dark or Gold with
+-- the Barlow font it ships, or the standard Blizzard look (Forever). Without it the bronze look and
+-- the client font stay.
 local barlow = "Interface\\AddOns\\NoRushFlow\\Shared\\Media\\BarlowSemiCondensed-SemiBold.ttf"
 local palettes = {
     bronze = {window = {.048, .035, .024, .98}, inset = {.026, .021, .016, 1}, header = {.20, .12, .055, .74},
@@ -17,7 +18,10 @@ local palettes = {
     aurora = {window = {.030, .075, .080, .98}, inset = {.035, .090, .095, 1}, header = {.115, .270, .255, .9},
         border = {.25, .46, .40, .9}, gold = {.973, .851, .584, 1}, text = {.95, .96, .92, 1},
         muted = {.68, .79, .76, 1}, button = {.075, .185, .180, 1}, pushed = {.115, .270, .255, 1},
-        highlight = {.58, .93, .80, .16}},
+        highlight = {.58, .93, .80, .16}, glyph = {.74, .88, .83, 1}},
+    blizzard = {native = true, window = {.04, .035, .03, .96}, inset = {.02, .018, .015, .94},
+        header = {0, 0, 0, 0}, border = {.42, .38, .30, 1}, gold = {1, .82, 0, 1}, text = {1, 1, 1, 1},
+        muted = {.78, .72, .6, 1}},
 }
 palettes.dark = setmetatable({window = {.012, .020, .024, .98}, inset = {.016, .026, .030, 1},
     header = {.060, .090, .095, .9}, border = {.20, .34, .31, .9}, button = {.060, .090, .095, 1},
@@ -26,15 +30,46 @@ local theme = palettes.bronze
 local gold, textColor, muted = theme.gold, theme.text, theme.muted
 local expressway
 
-local function applyTheme()
-    local isLoaded = C_AddOns and C_AddOns.IsAddOnLoaded or IsAddOnLoaded
-    if not (isLoaded and isLoaded("NoRushFlow")) then return end
+local function opaque(color, value)
+    return {color[1], color[2], color[3], value or 1}
+end
+
+-- Builds a palette from NoRushFlow's own colours, so the window matches without a second copy of them.
+local function fromColors(name, c)
+    return {window = opaque(c.night, .98), inset = opaque(c.inset), header = opaque(c.raised, .9),
+        border = c.rim, gold = c.amber, text = c.ink, muted = c.muted, button = c.surface,
+        pushed = c.raised, highlight = opaque(c.mint, .16), glyph = c.glyph,
+        -- Gold is flat with one accent: a line on top of the window and under each button.
+        accent = name == "gold" and c.amber or nil}
+end
+
+-- NoRushFlow before NoRushFlow_GetDesign: read its saved Aurora choice.
+local function savedDesign()
     local db = type(NoRushFlowDB) == "table" and NoRushFlowDB or {}
     local ui = type(db.Retail) == "table" and type(db.Retail.ui) == "table" and db.Retail.ui or {}
     local retail = WOW_PROJECT_ID == nil or WOW_PROJECT_ID == WOW_PROJECT_MAINLINE
-    theme = (retail and ui.auroraVariant == "dark") and palettes.dark or palettes.aurora
+    return (retail and ui.auroraVariant == "dark") and "dark" or "aurora"
+end
+
+local function applyTheme()
+    local isLoaded = C_AddOns and C_AddOns.IsAddOnLoaded or IsAddOnLoaded
+    if not (isLoaded and isLoaded("NoRushFlow")) then return end
+    local name, colors
+    if type(NoRushFlow_GetDesign) == "function" then
+        local ok, first, second = pcall(NoRushFlow_GetDesign)
+        if ok then name, colors = first, second end
+    end
+    if name == "blizzard" then
+        theme = palettes.blizzard
+    elseif type(colors) == "table" then
+        theme = fromColors(name, colors)
+    else
+        name = savedDesign()
+        theme = palettes[name]
+    end
+    ns.design, ns.theme = name, theme
     gold, textColor, muted = theme.gold, theme.text, theme.muted
-    expressway = barlow
+    expressway = not theme.native and barlow or nil
     fontPath = nil
 end
 local isSecret = issecretvalue or function() return false end
@@ -68,6 +103,13 @@ local function label(parent, value, size, color)
 end
 
 local function button(parent, value, action)
+    if theme.native then
+        local native = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
+        native:SetSize(150, 26)
+        native:SetText(value)
+        native:SetScript("OnClick", action)
+        return native
+    end
     local widget = CreateFrame("Button", nil, parent)
     widget:SetSize(150, 26)
     for _, kind in ipairs({
@@ -77,6 +119,13 @@ local function button(parent, value, action)
     }) do
         widget[kind[1]](widget, white)
         widget[kind[2]](widget):SetVertexColor(unpack(kind, 3))
+    end
+    if theme.accent then
+        local foot = widget:CreateTexture(nil, "OVERLAY")
+        foot:SetPoint("BOTTOMLEFT", 1, 0)
+        foot:SetPoint("BOTTOMRIGHT", -1, 0)
+        foot:SetHeight(2)
+        foot:SetColorTexture(unpack(theme.accent))
     end
     local caption = label(widget, value, 13, textColor)
     caption:SetPoint("CENTER")
@@ -146,17 +195,30 @@ local function createWindow()
     header:SetPoint("TOPRIGHT", -1, -1)
     header:SetHeight(35)
     header:SetColorTexture(unpack(theme.header))
-    local title = label(background, "BuddyReport", 20, gold)
-    title:SetPoint("TOPLEFT", 14, -9)
+    if theme.accent then
+        local line = background:CreateTexture(nil, "OVERLAY")
+        line:SetPoint("TOPLEFT", 1, -1)
+        line:SetPoint("TOPRIGHT", -1, -1)
+        line:SetHeight(3)
+        line:SetColorTexture(unpack(theme.accent))
+    end
+    -- Blizzard's own frame with its title bar, where the client has the layout.
+    local framed = theme.native and NineSliceUtil and NineSliceUtil.ApplyLayoutByName
+    if framed then
+        background:SetBackdropBorderColor(0, 0, 0, 0)
+        NineSliceUtil.ApplyLayoutByName(background, "ButtonFrameTemplateNoPortrait")
+    end
+    local title = label(background, "BuddyReport", framed and 13 or 20, gold)
+    if framed then title:SetPoint("TOP", 0, -5) else title:SetPoint("TOPLEFT", 14, -9) end
     local close = CreateFrame("Button", nil, background, "UIPanelCloseButton")
-    close:SetPoint("TOPRIGHT", -2, -1)
-    if theme ~= palettes.bronze then
+    close:SetPoint("TOPRIGHT", framed and 2 or -2, framed and 1 or -1)
+    if theme.glyph then
         -- Keep the native cross, but swap the red template tint for the Aurora glyph colour.
         for _, getter in ipairs({"GetNormalTexture", "GetPushedTexture", "GetDisabledTexture"}) do
             local texture = close[getter] and close[getter](close)
             if texture and texture.SetVertexColor then
                 if texture.SetDesaturated then texture:SetDesaturated(true) end
-                texture:SetVertexColor(.74, .88, .83, 1)
+                texture:SetVertexColor(unpack(theme.glyph))
             end
         end
     end

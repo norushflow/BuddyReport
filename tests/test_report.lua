@@ -372,6 +372,39 @@ for _, isForever in ipairs({false, true}) do
     api.ClearErrors()
     assert(label.textWrites == writes+3 and label.text:sub(-1)=='0', 'clearing must refresh immediately')
 end
+-- The window follows the NoRushFlow menu design; without NoRushFlow it keeps its own look.
+do
+    local function open(loaded, getter, saved)
+        local ns, env, _, _, _, frames = loadAddon({})
+        env.C_AddOns = setmetatable({IsAddOnLoaded = function(name) return loaded and name == "NoRushFlow" end},
+            {__index = env.C_AddOns})
+        env.NoRushFlow_GetDesign, env.NoRushFlowDB = getter, saved
+        env.SlashCmdList.BUDDYREPORT()
+        local templates = 0
+        for _, frame in ipairs(frames) do
+            if frame.kind == "Button" and frame.template == "UIPanelButtonTemplate" then templates = templates + 1 end
+        end
+        return ns, templates
+    end
+    local colors = {}
+    for index, key in ipairs({"night", "inset", "raised", "rim", "amber", "ink", "muted", "surface", "mint", "glyph"}) do
+        colors[key] = {index / 20, .5, .5, 1}
+    end
+    local ns, templates = open(false, function() return "gold", colors end)
+    assert(ns.design == nil and ns.theme == nil and templates == 0, "standalone keeps the bronze look")
+    for _, name in ipairs({"aurora", "dark", "gold"}) do
+        ns, templates = open(true, function() return name, colors end)
+        assert(ns.design == name and ns.theme.gold == colors.amber and templates == 0, name)
+        assert((ns.theme.accent == colors.amber) == (name == "gold"), "only Gold has the accent lines")
+    end
+    ns, templates = open(true, function() return "blizzard" end)
+    assert(ns.design == "blizzard" and ns.theme.native and templates == 2, "Blizzard buttons")
+    ns = open(true, nil, {Retail = {ui = {auroraVariant = "dark"}}})
+    assert(ns.design == "dark", "an older NoRushFlow still works through its saved choice")
+    ns = open(true, function() error("broken") end)
+    assert(ns.design == "aurora", "a failing getter never breaks the window")
+end
+
 print("BuddyReport Lua tests passed (simulated Retail and Forever).")
 
 local handled, handledEnv, _, handledCallbacks = loadAddon({})

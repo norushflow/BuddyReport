@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.6
+
+- With NoRushFlow loaded, the report window now follows the design of its menus: Aurora, Aurora Dark or Gold on Retail, and the standard Blizzard look on Forever. Without NoRushFlow it keeps its own look.
+
 ## 1.0.5
 
 - Use the Aurora / Aurora Dark look and the Barlow font when NoRushFlow is loaded.

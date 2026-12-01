@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.7
+
+- With a current NoRushFlow, the report window uses its new Inter font, which includes Cyrillic, also on Russian clients.
+
 ## 1.0.6
 
 - With NoRushFlow loaded, the report window now follows the design of its menus: Aurora, Aurora Dark or Gold on Retail, and the standard Blizzard look on Forever. Without NoRushFlow it keeps its own look.

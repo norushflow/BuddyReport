@@ -7,9 +7,12 @@ local report = ""
 local fontPath
 local white = "Interface\\Buttons\\WHITE8X8"
 -- With NoRushFlow loaded the window follows the design of its menus: Aurora, Aurora Dark or Gold with
--- the Barlow font it ships, or the standard Blizzard look (Forever). Without it the bronze look and
+-- the font it ships, or the standard Blizzard look (Forever). Without it the bronze look and
 -- the client font stay.
-local barlow = "Interface\\AddOns\\NoRushFlow\\Shared\\Media\\BarlowSemiCondensed-SemiBold.ttf"
+-- The first file that loads wins; older NoRushFlow versions only ship the condensed one.
+-- Only the first one, Inter, also covers Cyrillic.
+local barlow = {"Interface\\AddOns\\NoRushFlow\\Shared\\Media\\Inter-SemiBold.ttf",
+    "Interface\\AddOns\\NoRushFlow\\Shared\\Media\\BarlowSemiCondensed-SemiBold.ttf"}
 local palettes = {
     bronze = {window = {.048, .035, .024, .98}, inset = {.026, .021, .016, 1}, header = {.20, .12, .055, .74},
         border = {.56, .40, .22, .83}, gold = {1, .82, .44, 1}, text = {.96, .91, .81, 1},
@@ -77,9 +80,15 @@ local isSecret = issecretvalue or function() return false end
 local function setFont(widget, size, color)
     if not fontPath then
         local locale = GetLocale()
-        if expressway and locale ~= "koKR" and locale ~= "zhCN" and locale ~= "zhTW" and locale ~= "ruRU" then
-            local ok, loaded = pcall(widget.SetFont, widget, expressway, size, "")
-            if ok and loaded then fontPath = expressway end
+        if expressway and locale ~= "koKR" and locale ~= "zhCN" and locale ~= "zhTW" then
+            for index, file in ipairs(expressway) do
+                if index > 1 and locale == "ruRU" then break end
+                local ok, loaded = pcall(widget.SetFont, widget, file, size, "")
+                if ok and loaded then
+                    fontPath = file
+                    break
+                end
+            end
         end
         fontPath = fontPath or GameFontNormal:GetFont()
     end

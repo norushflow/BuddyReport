@@ -12,5 +12,3 @@ ignore:
   - tools
   - TEMP
   - dist
-  - Media/Expressway.ttf
-  - Media/MORPHEUS.TTF

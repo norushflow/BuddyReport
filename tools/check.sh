@@ -6,7 +6,7 @@ cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.."
 command -v luajit >/dev/null || { echo 'LuaJIT is required.' >&2; exit 1; }
 
 toc=BuddyReport.toc
-grep -Fxq '## Interface: 120105, 120107, 16001' "$toc"
+grep -Fxq '## Interface: 120107, 16001' "$toc"
 grep -Fxq '## SavedVariables: BuddyReportDB' "$toc"
 grep -Fxq '## X-Curse-Project-ID: 1804151' "$toc"
 grep -Fxq '## X-Wago-ID: ZKbq0461' "$toc"
@@ -17,7 +17,7 @@ grep -Eq '^## Version: [0-9]+\.[0-9]+\.[0-9]+(-beta\.[0-9]+)?$' "$toc"
 [[ $(grep -c '^## Version:' "$toc") == 1 && $(grep -c '^## Interface:' "$toc") == 1 ]] ||
     { echo 'Duplicate version or interface metadata in TOC.' >&2; exit 1; }
 awk -v addon='BuddyReport' -v notes='CHANGELOG.md' \
-    -v required='CLAUDE.md CHANGELOG.md CURSEFORGE.md README.md branding tests tools TEMP dist Media/Expressway.ttf Media/MORPHEUS.TTF' '
+    -v required='CLAUDE.md CHANGELOG.md CURSEFORGE.md README.md branding tests tools TEMP dist' '
     BEGIN { split(required, paths); for (i in paths) allowed[paths[i]]=1 }
     /^package-as:/ { if (NF != 2 || $2 != addon) exit 1; names++; next }
     /^manual-changelog:[[:space:]]*$/ { manual++; next }

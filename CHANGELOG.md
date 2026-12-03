@@ -1,6 +1,8 @@
 # Changelog
 
-## 1.0.8
+## 1.0.9
 
-- Forever: with NoRushFlow loaded, the report window has its background and Blizzard frame again; it was see-through.
-- Retail: with NoRushFlow loaded, the close button matches the Aurora menus.
+- An error that repeats every frame is only counted again instead of being cleaned up each time, which keeps the game smooth while another addon misbehaves.
+- With NoRushFlow loaded, the window uses Inter; the old Barlow fallback is gone.
+- The minimap icon's red error ring stays hidden when a minimap button bar (such as NoRushFlow's) has hidden it.
+- Interface 12.1.7 only; 12.1.5 is no longer listed.

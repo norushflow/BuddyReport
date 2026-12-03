@@ -3,6 +3,9 @@ local MAX_ERRORS, MAX_MESSAGE, MAX_STACK = 50, 1024, 4096
 local MAX_COUNT = 2147483647
 local DEFAULT_MINIMAP_ANGLE = math.rad(-175)
 local errors, byMessage = {}, {}
+-- Raw message and stack of recent errors -> stored entry. An error repeating every frame then only
+-- counts up instead of running all sanitizer patterns again. Bounded and cleared with the errors.
+local recent, recentCount, MAX_RECENT = {}, 0, 200
 local ownHandler, handlingError, bugGrabberCallbackRegistered
 local isSecret = issecretvalue or function() return false end
 
@@ -45,7 +48,26 @@ local function fingerprint(message, stack)
     return message .. "\0" .. stack
 end
 
+local function remember(raw, entry)
+    if not raw then return end
+    if recentCount >= MAX_RECENT then
+        wipe(recent)
+        recentCount = 0
+    end
+    if not recent[raw] then recentCount = recentCount + 1 end
+    recent[raw] = entry
+end
+
 local function storeError(message, stack, count)
+    local raw
+    if readableString(message) then
+        raw = message .. "\0" .. (readableString(stack) and stack or "")
+        local known = recent[raw]
+        if known and not known.removed then
+            known.count = math.min(known.count + count, MAX_COUNT)
+            return
+        end
+    end
     message = sanitize(message, MAX_MESSAGE)
     if message == "" then return end
     stack = sanitize(stack, MAX_STACK)
@@ -53,15 +75,18 @@ local function storeError(message, stack, count)
     local entry = byMessage[key]
     if entry then
         entry.count = math.min(entry.count + count, MAX_COUNT)
+        remember(raw, entry)
         return
     end
     if #errors == MAX_ERRORS then
         local oldest = table.remove(errors, 1)
+        oldest.removed = true
         byMessage[fingerprint(oldest.message, oldest.stack)] = nil
     end
     entry = {message = message, stack = stack, count = count}
     byMessage[key] = entry
     errors[#errors + 1] = entry
+    remember(raw, entry)
 end
 
 local function loadSavedErrors()
@@ -162,6 +187,8 @@ end
 function ns.ClearErrors()
     wipe(errors)
     wipe(byMessage)
+    wipe(recent)
+    recentCount = 0
     if ns.RefreshCount then ns.RefreshCount() end
 end
 

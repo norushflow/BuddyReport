@@ -75,7 +75,13 @@ local function loadAddon(options)
     function widget:RegisterForDrag(button) self.dragButton = button end
     function widget:SetTexture(path) self.texture = path end
     function widget:SetPoint(...) self.point = {...} end
-    function widget:SetVertexColor(...) self.color = {...} end
+    -- As in the client: a texture's vertex alpha and its region alpha are the same value.
+    function widget:SetVertexColor(...)
+        self.color = {...}
+        if select("#", ...) >= 4 then self.alpha = select(4, ...) end
+    end
+    function widget:SetAlpha(alpha) self.alpha = alpha end
+    function widget:GetAlpha() return self.alpha or 1 end
     function widget:IsForbidden() return options.forbiddenMinimap end
     function widget:SetScript(event, callback) self[event] = callback end
     function widget:SetFont(path, _, flags)
@@ -214,9 +220,13 @@ minimapButton:Hide()
 assert(not minimapButton.OnUpdate)
 minimapButton:Show()
 
+-- A minimap button collector (NoRushFlow) hides the ring; an error must not bring it back.
+minimapButton.OVERLAY:SetAlpha(0)
 local ok, result = fire("sample Lua error")
 assert(not ok and result == "forwarded")
 assert(minimapButton.ARTWORK.color[2] < 1 and minimapButton.OVERLAY.color[2] < .5)
+assert(minimapButton.OVERLAY:GetAlpha() == 0, "error tint must keep a hidden minimap ring hidden")
+minimapButton.OVERLAY:SetAlpha(1)
 fire("sample Lua error")
 assert(ns.GetErrorCount() == 1 and #forwarded == 2)
 env.geterrorhandler()(secret)
@@ -258,6 +268,9 @@ contains(env.BuddyReportDB.errors[1].message, "different error 6 ")
 contains(env.BuddyReportDB.errors[1].message, "[truncated]")
 fire("different error 55 " .. string.rep("x", 1500))
 assert(env.BuddyReportDB.errors[50].count == 2)
+fire("different error 1 " .. string.rep("x", 1500))
+assert(ns.GetErrorCount() == 50 and env.BuddyReportDB.errors[50].count == 1,
+    "an evicted error must come back as a new entry")
 buttons[1]:OnClick()
 assert(#editBox.text > 50000 and editBox.selection == ns.CreateReport() and editBox.focus)
 editBox.text = "typed replacement"
@@ -371,6 +384,9 @@ for _, isForever in ipairs({false, true}) do
     assert(label.textWrites == writes+2 and label.text:sub(-1)=='2', 'reopen must show the latest count')
     api.ClearErrors()
     assert(label.textWrites == writes+3 and label.text:sub(-1)=='0', 'clearing must refresh immediately')
+    raise('repeated error')
+    assert(api.GetErrorCount() == 1, 'a known error must be stored again after clearing')
+    contains(api.CreateReport(), 'Occurrences: 1')
 end
 -- The window follows the NoRushFlow menu design; without NoRushFlow it keeps its own look.
 do

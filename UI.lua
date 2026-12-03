@@ -9,10 +9,8 @@ local white = "Interface\\Buttons\\WHITE8X8"
 -- With NoRushFlow loaded the window follows the design of its menus: Aurora, Aurora Dark or Gold with
 -- the font it ships, or the standard Blizzard look (Forever). Without it the bronze look and
 -- the client font stay.
--- The first file that loads wins; older NoRushFlow versions only ship the condensed one.
--- Only the first one, Inter, also covers Cyrillic.
-local barlow = {"Interface\\AddOns\\NoRushFlow\\Shared\\Media\\Inter-SemiBold.ttf",
-    "Interface\\AddOns\\NoRushFlow\\Shared\\Media\\BarlowSemiCondensed-SemiBold.ttf"}
+-- Inter ships with NoRushFlow 1.0.3 and later and covers Latin and Cyrillic.
+local inter = "Interface\\AddOns\\NoRushFlow\\Shared\\Media\\Inter-SemiBold.ttf"
 local palettes = {
     bronze = {window = {.048, .035, .024, .98}, inset = {.026, .021, .016, 1}, header = {.20, .12, .055, .74},
         border = {.56, .40, .22, .83}, gold = {1, .82, .44, 1}, text = {.96, .91, .81, 1},
@@ -31,7 +29,7 @@ palettes.dark = setmetatable({window = {.012, .020, .024, .98}, inset = {.016, .
     pushed = {.095, .140, .145, 1}}, {__index = palettes.aurora})
 local theme = palettes.bronze
 local gold, textColor, muted = theme.gold, theme.text, theme.muted
-local expressway
+local themeFont
 
 local function opaque(color, value)
     return {color[1], color[2], color[3], value or 1}
@@ -72,7 +70,7 @@ local function applyTheme()
     end
     ns.design, ns.theme = name, theme
     gold, textColor, muted = theme.gold, theme.text, theme.muted
-    expressway = not theme.native and barlow or nil
+    themeFont = not theme.native and inter or nil
     fontPath = nil
 end
 local isSecret = issecretvalue or function() return false end
@@ -80,15 +78,9 @@ local isSecret = issecretvalue or function() return false end
 local function setFont(widget, size, color)
     if not fontPath then
         local locale = GetLocale()
-        if expressway and locale ~= "koKR" and locale ~= "zhCN" and locale ~= "zhTW" then
-            for index, file in ipairs(expressway) do
-                if index > 1 and locale == "ruRU" then break end
-                local ok, loaded = pcall(widget.SetFont, widget, file, size, "")
-                if ok and loaded then
-                    fontPath = file
-                    break
-                end
-            end
+        if themeFont and locale ~= "koKR" and locale ~= "zhCN" and locale ~= "zhTW" then
+            local ok, loaded = pcall(widget.SetFont, widget, themeFont, size, "")
+            if ok and loaded then fontPath = themeFont end
         end
         fontPath = fontPath or GameFontNormal:GetFont()
     end
@@ -158,13 +150,15 @@ function ns.RefreshCount()
     end
     local hasErrors = count > 0
     if minimapIcon and minimapHasErrors ~= hasErrors then
+        -- SetVertexColor also sets a texture's alpha: keep the current one, so a minimap button
+        -- collector that hid the ring keeps it hidden.
+        local ring = hasErrors and {1, .24, .21} or gold
         if hasErrors then
             minimapIcon:SetVertexColor(1, .42, .40)
-            minimapBorder:SetVertexColor(1, .24, .21, 1)
         else
             minimapIcon:SetVertexColor(1, 1, 1)
-            minimapBorder:SetVertexColor(unpack(gold))
         end
+        minimapBorder:SetVertexColor(ring[1], ring[2], ring[3], minimapBorder:GetAlpha())
         minimapHasErrors = hasErrors
     end
 end

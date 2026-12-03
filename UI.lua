@@ -197,7 +197,23 @@ local function createWindow()
     window:Hide()
     tinsert(UISpecialFrames, window:GetName())
 
-    local background = panel(window, theme.window)
+    -- Blizzard's own frame with its title bar, where the client has the layout. The layout uses the
+    -- same piece names as BackdropTemplate and hides its centre, so that frame gets no backdrop and
+    -- an own background inside the metal rim (insets as in Blizzard's DefaultPanelTemplate).
+    local layout = theme.native and NineSliceUtil and NineSliceUtil.GetLayout
+        and NineSliceUtil.GetLayout("ButtonFrameTemplateNoPortrait")
+    local framed = layout and NineSliceUtil.ApplyLayout and true or false
+    local background
+    if framed then
+        background = CreateFrame("Frame", nil, window)
+        local fill = background:CreateTexture(nil, "BACKGROUND", nil, -6)
+        fill:SetPoint("TOPLEFT", 6, -21)
+        fill:SetPoint("BOTTOMRIGHT", -2, 2)
+        fill:SetColorTexture(unpack(theme.window))
+        NineSliceUtil.ApplyLayout(background, layout)
+    else
+        background = panel(window, theme.window)
+    end
     background:SetAllPoints(window)
     local header = background:CreateTexture(nil, "ARTWORK")
     header:SetPoint("TOPLEFT", 1, -1)
@@ -211,25 +227,43 @@ local function createWindow()
         line:SetHeight(3)
         line:SetColorTexture(unpack(theme.accent))
     end
-    -- Blizzard's own frame with its title bar, where the client has the layout.
-    local framed = theme.native and NineSliceUtil and NineSliceUtil.ApplyLayoutByName
-    if framed then
-        background:SetBackdropBorderColor(0, 0, 0, 0)
-        NineSliceUtil.ApplyLayoutByName(background, "ButtonFrameTemplateNoPortrait")
-    end
     local title = label(background, "BuddyReport", framed and 13 or 20, gold)
     if framed then title:SetPoint("TOP", 0, -5) else title:SetPoint("TOPLEFT", 14, -9) end
     local close = CreateFrame("Button", nil, background, "UIPanelCloseButton")
     close:SetPoint("TOPRIGHT", framed and 2 or -2, framed and 1 or -1)
-    if theme.glyph then
-        -- Keep the native cross, but swap the red template tint for the Aurora glyph colour.
-        for _, getter in ipairs({"GetNormalTexture", "GetPushedTexture", "GetDisabledTexture"}) do
+    if not theme.native and close.CreateLine then
+        -- Same close button as NoRushFlow's menus: a plate with a one-pixel rim and a drawn cross,
+        -- amber on hover. The template's red art is hidden.
+        for _, getter in ipairs({"GetNormalTexture", "GetPushedTexture", "GetDisabledTexture",
+            "GetHighlightTexture"}) do
             local texture = close[getter] and close[getter](close)
-            if texture and texture.SetVertexColor then
-                if texture.SetDesaturated then texture:SetDesaturated(true) end
-                texture:SetVertexColor(unpack(theme.glyph))
-            end
+            if texture and texture.SetAlpha then texture:SetAlpha(0) end
         end
+        close:SetSize(24, 24)
+        close:ClearAllPoints()
+        close:SetPoint("TOPRIGHT", -6, -6)
+        local plate = panel(close, theme.button)
+        plate:SetPoint("TOPLEFT", 0, 0)
+        plate:SetPoint("BOTTOMRIGHT", 0, 0)
+        plate:SetFrameLevel(close:GetFrameLevel())
+        plate:EnableMouse(false)
+        local glyph = theme.glyph or textColor
+        local cross = {}
+        for index, corner in ipairs({{"TOPLEFT", "BOTTOMRIGHT", -1}, {"BOTTOMLEFT", "TOPRIGHT", 1}}) do
+            local line = close:CreateLine(nil, "OVERLAY", nil, 2)
+            line:SetThickness(1.6)
+            line:SetStartPoint(corner[1], close, 8, 8 * corner[3])
+            line:SetEndPoint(corner[2], close, -8, -8 * corner[3])
+            cross[index] = line
+        end
+        local function state(hovered)
+            local color = hovered and gold or glyph
+            for _, line in ipairs(cross) do line:SetColorTexture(unpack(color)) end
+            plate:SetBackdropBorderColor(unpack(hovered and gold or theme.border))
+        end
+        close:HookScript("OnEnter", function() state(true) end)
+        close:HookScript("OnLeave", function() state(false) end)
+        state(false)
     end
     close:SetScript("OnClick", function() window:Hide() end)
 

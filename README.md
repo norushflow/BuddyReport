@@ -1,4 +1,12 @@
+![BuddyReport for Retail and Forever. A gold exclamation mark on a field journal stands for Lua error reports.](docs/norushflow-preview-r03.jpg)
+
 # BuddyReport
+
+BuddyReport helps you share **Lua errors from WoW Retail and Forever**. Reproduce the problem, open `/br` and choose **Create report**.
+
+**Review before sharing.** The report stays local until you share it. Remove private details before pasting it into an issue or comment.
+
+## What the report contains
 
 <p align="center"><img src="branding/BuddyReport-400.png" width="144" height="144" alt="BuddyReport icon"></p>
 
